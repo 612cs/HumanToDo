@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  /* 多巴胺高饱和度色彩系统 */
+  --color-dopamine-green: #4ADE80;
+  --color-dopamine-yellow: #FACC15;
+  --color-dopamine-red: #EF4444;
+  --color-dopamine-purple: #8B5CF6;
+  --color-dopamine-blue: #3B82F6;
+  --color-dopamine-pink: #EC4899;
+  
+  /* 中性色 */
+  --color-neutral-50: #FAFAFA;
+  --color-neutral-100: #F5F5F5;
+  --color-neutral-200: #E5E5E5;
+  --color-neutral-600: #525252;
+  --color-neutral-800: #262626;
+  --color-neutral-900: #171717;
+  
+  /* 圆角 */
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  
+  /* 阴影 */
+  --shadow-dopamine: 0 4px 20px rgba(139, 92, 246, 0.15);
+  --shadow-dopamine-lg: 0 8px 30px rgba(139, 92, 246, 0.25);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-neutral-50);
+    color: var(--color-neutral-900);
+    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer utilities {
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  
+  .animate-shimmer {
+    animation: shimmer 2s infinite;
+  }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
