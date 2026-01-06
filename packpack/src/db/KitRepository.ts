@@ -2,6 +2,12 @@ import { db } from './database'
 import type { Kit } from '../types/models'
 import { validateKit } from './validation'
 import { v4 as uuidv4 } from 'uuid'
+import { 
+  withRetry, 
+  DatabaseError, 
+  getFriendlyErrorMessage,
+  emitGlobalError 
+} from '../utils/errorHandler'
 
 // 清单仓储类
 export class KitRepository {
@@ -10,8 +16,9 @@ export class KitRepository {
     try {
       return await db.kits.toArray()
     } catch (error) {
-      console.error('获取清单列表失败:', error)
-      throw new Error('获取清单列表失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
@@ -20,8 +27,9 @@ export class KitRepository {
     try {
       return await db.kits.get(id)
     } catch (error) {
-      console.error('获取清单失败:', error)
-      throw new Error('获取清单失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
@@ -36,18 +44,18 @@ export class KitRepository {
     }
 
     try {
-      await db.kits.add(newKit)
-      return newKit
+      return await withRetry(
+        async () => {
+          await db.kits.add(newKit)
+          return newKit
+        },
+        1, // 重试一次
+        '创建清单'
+      )
     } catch (error) {
-      console.error('创建清单失败，尝试重试:', error)
-      // 重试一次
-      try {
-        await db.kits.add(newKit)
-        return newKit
-      } catch (retryError) {
-        console.error('创建清单重试失败:', retryError)
-        throw new Error('创建清单失败，请重试')
-      }
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
@@ -61,7 +69,7 @@ export class KitRepository {
     ) {
       const existing = await this.getById(id)
       if (!existing) {
-        throw new Error('清单不存在')
+        throw new DatabaseError('清单不存在')
       }
 
       const merged = { ...existing, ...updates }
@@ -69,49 +77,64 @@ export class KitRepository {
     }
 
     try {
-      await db.kits.update(id, updates)
+      await withRetry(
+        async () => {
+          await db.kits.update(id, updates)
+        },
+        1, // 重试一次
+        '更新清单'
+      )
     } catch (error) {
-      console.error('更新清单失败，尝试重试:', error)
-      // 重试一次
-      try {
-        await db.kits.update(id, updates)
-      } catch (retryError) {
-        console.error('更新清单重试失败:', retryError)
-        throw new Error('更新清单失败，请重试')
-      }
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
   // 删除清单
   async delete(id: string): Promise<void> {
     try {
-      await db.kits.delete(id)
+      await withRetry(
+        async () => {
+          await db.kits.delete(id)
+        },
+        1, // 重试一次
+        '删除清单'
+      )
     } catch (error) {
-      console.error('删除清单失败:', error)
-      throw new Error('删除清单失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
   // 从所有清单中移除指定装备（级联删除）
   async removeGearFromAllKits(gearId: string): Promise<void> {
     try {
-      // 使用事务确保原子性
-      await db.transaction('rw', db.kits, async () => {
-        const allKits = await db.kits.toArray()
+      await withRetry(
+        async () => {
+          // 使用事务确保原子性
+          await db.transaction('rw', db.kits, async () => {
+            const allKits = await db.kits.toArray()
 
-        for (const kit of allKits) {
-          const hadItem = kit.items.some((item) => item.gear_id === gearId)
-          if (hadItem) {
-            const updatedItems = kit.items.filter(
-              (item) => item.gear_id !== gearId
-            )
-            await db.kits.update(kit.id, { items: updatedItems })
-          }
-        }
-      })
+            for (const kit of allKits) {
+              const hadItem = kit.items.some((item) => item.gear_id === gearId)
+              if (hadItem) {
+                const updatedItems = kit.items.filter(
+                  (item) => item.gear_id !== gearId
+                )
+                await db.kits.update(kit.id, { items: updatedItems })
+              }
+            }
+          })
+        },
+        1, // 重试一次
+        '级联删除装备'
+      )
     } catch (error) {
-      console.error('从清单中移除装备失败:', error)
-      throw new Error('从清单中移除装备失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 }

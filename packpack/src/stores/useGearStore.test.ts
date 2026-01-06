@@ -106,6 +106,195 @@ describe('useGearStore', () => {
       { numRuns: 100 }
     )
   })
+
+  // **Feature: packlight-gear-manager, Property 23: 使用次数递增**
+  it('property: usage count increment', async () => {
+    // 装备生成器
+    const gearArbitrary = fc
+      .record({
+        name: fc.string({ minLength: 1, maxLength: 50 }),
+        weight_g: fc.integer({ min: 1, max: 50000 }),
+        category: fc.constantFrom(
+          'shelter',
+          'sleep',
+          'cook',
+          'clothing',
+          'other'
+        ),
+        is_consumable: fc.boolean(),
+        is_worn: fc.boolean(),
+        usage_count: fc.integer({ min: 0, max: 100 }),
+        maintenance_threshold: fc.option(fc.integer({ min: 1, max: 100 }), {
+          nil: null,
+        }),
+        last_maintenance_date: fc.option(fc.integer({ min: 0 }), {
+          nil: null,
+        }),
+      })
+      .filter((g) => !(g.is_consumable && g.is_worn) && g.name.trim().length > 0)
+
+    await fc.assert(
+      fc.asyncProperty(gearArbitrary, async (gearData) => {
+        const gearStore = useGearStore()
+        const kitStore = useKitStore()
+
+        // 创建装备
+        const gear = await gearStore.addGear(gearData)
+        const initialUsageCount = gear.usage_count
+
+        // 创建清单并添加装备
+        const kit = await kitStore.createKit('Test Kit', 1)
+        await kitStore.addItemToKit(kit.id, gear.id, 1)
+
+        // 标记为已打包（应该增加使用次数）
+        await kitStore.toggleItemPacked(kit.id, gear.id)
+
+        // 重新获取装备以验证使用次数
+        await gearStore.loadGears()
+        const updatedGear = gearStore.gears.find((g) => g.id === gear.id)
+
+        // 验证：使用次数应该增加 1
+        expect(updatedGear).toBeDefined()
+        expect(updatedGear!.usage_count).toBe(initialUsageCount + 1)
+
+        // 清理
+        await kitStore.deleteKit(kit.id)
+        await gearStore.deleteGear(gear.id)
+      }),
+      { numRuns: 100 }
+    )
+  })
+
+  // **Feature: packlight-gear-manager, Property 24: 保养提醒触发**
+  it('property: maintenance reminder trigger', async () => {
+    // 装备生成器 - 确保有保养阈值
+    const gearArbitrary = fc
+      .record({
+        name: fc.string({ minLength: 1, maxLength: 50 }),
+        weight_g: fc.integer({ min: 1, max: 50000 }),
+        category: fc.constantFrom(
+          'shelter',
+          'sleep',
+          'cook',
+          'clothing',
+          'other'
+        ),
+        is_consumable: fc.boolean(),
+        is_worn: fc.boolean(),
+        usage_count: fc.integer({ min: 0, max: 50 }),
+        maintenance_threshold: fc.integer({ min: 1, max: 100 }),
+        last_maintenance_date: fc.option(fc.integer({ min: 0 }), {
+          nil: null,
+        }),
+      })
+      .filter((g) => !(g.is_consumable && g.is_worn) && g.name.trim().length > 0)
+
+    await fc.assert(
+      fc.asyncProperty(gearArbitrary, async (gearData) => {
+        const gearStore = useGearStore()
+
+        // 创建装备
+        const gear = await gearStore.addGear(gearData)
+
+        // 测试：当使用次数小于阈值时，不应该需要保养
+        if (gear.usage_count < gear.maintenance_threshold!) {
+          expect(gearStore.needsMaintenance(gear)).toBe(false)
+        }
+
+        // 测试：当使用次数达到或超过阈值时，应该需要保养
+        if (gear.usage_count >= gear.maintenance_threshold!) {
+          expect(gearStore.needsMaintenance(gear)).toBe(true)
+        }
+
+        // 测试：将使用次数设置为阈值，应该触发保养提醒
+        await gearStore.updateGear(gear.id, { 
+          usage_count: gear.maintenance_threshold! 
+        })
+        
+        // 重新获取装备
+        await gearStore.loadGears()
+        const updatedGear = gearStore.gears.find((g) => g.id === gear.id)
+        expect(updatedGear).toBeDefined()
+        expect(gearStore.needsMaintenance(updatedGear!)).toBe(true)
+
+        // 测试：将使用次数设置为阈值-1，不应该触发保养提醒
+        await gearStore.updateGear(gear.id, { 
+          usage_count: gear.maintenance_threshold! - 1 
+        })
+        
+        // 重新获取装备
+        await gearStore.loadGears()
+        const updatedGear2 = gearStore.gears.find((g) => g.id === gear.id)
+        expect(updatedGear2).toBeDefined()
+        expect(gearStore.needsMaintenance(updatedGear2!)).toBe(false)
+
+        // 清理
+        await gearStore.deleteGear(gear.id)
+      }),
+      { numRuns: 100 }
+    )
+  })
+
+  // **Feature: packlight-gear-manager, Property 25: 保养操作重置**
+  it('property: maintenance operation reset', async () => {
+    // 装备生成器 - 确保有使用次数
+    const gearArbitrary = fc
+      .record({
+        name: fc.string({ minLength: 1, maxLength: 50 }),
+        weight_g: fc.integer({ min: 1, max: 50000 }),
+        category: fc.constantFrom(
+          'shelter',
+          'sleep',
+          'cook',
+          'clothing',
+          'other'
+        ),
+        is_consumable: fc.boolean(),
+        is_worn: fc.boolean(),
+        usage_count: fc.integer({ min: 1, max: 100 }), // 确保有使用次数
+        maintenance_threshold: fc.option(fc.integer({ min: 1, max: 100 }), {
+          nil: null,
+        }),
+        last_maintenance_date: fc.option(fc.integer({ min: 0 }), {
+          nil: null,
+        }),
+      })
+      .filter((g) => !(g.is_consumable && g.is_worn) && g.name.trim().length > 0)
+
+    await fc.assert(
+      fc.asyncProperty(gearArbitrary, async (gearData) => {
+        const gearStore = useGearStore()
+
+        // 创建装备
+        const gear = await gearStore.addGear(gearData)
+        const initialUsageCount = gear.usage_count
+        const beforeMaintenanceTime = Date.now()
+
+        // 验证：初始状态有使用次数
+        expect(initialUsageCount).toBeGreaterThan(0)
+
+        // 执行保养操作
+        await gearStore.performMaintenance(gear.id)
+
+        // 重新获取装备
+        await gearStore.loadGears()
+        const maintainedGear = gearStore.gears.find((g) => g.id === gear.id)
+
+        // 验证：保养后使用次数应该重置为 0
+        expect(maintainedGear).toBeDefined()
+        expect(maintainedGear!.usage_count).toBe(0)
+
+        // 验证：保养日期应该更新为当前时间（允许一定误差）
+        expect(maintainedGear!.last_maintenance_date).toBeDefined()
+        expect(maintainedGear!.last_maintenance_date).toBeGreaterThanOrEqual(beforeMaintenanceTime)
+        expect(maintainedGear!.last_maintenance_date).toBeLessThanOrEqual(Date.now())
+
+        // 清理
+        await gearStore.deleteGear(gear.id)
+      }),
+      { numRuns: 100 }
+    )
+  })
 })
 
   // **Feature: packlight-gear-manager, Property 2: 装备类型分类正确性**

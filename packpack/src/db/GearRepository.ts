@@ -2,6 +2,12 @@ import { db } from './database'
 import type { Gear } from '../types/models'
 import { validateGear } from './validation'
 import { v4 as uuidv4 } from 'uuid'
+import { 
+  withRetry, 
+  DatabaseError, 
+  getFriendlyErrorMessage,
+  emitGlobalError 
+} from '../utils/errorHandler'
 
 // 装备仓储类
 export class GearRepository {
@@ -10,8 +16,9 @@ export class GearRepository {
     try {
       return await db.gear.toArray()
     } catch (error) {
-      console.error('获取装备列表失败:', error)
-      throw new Error('获取装备列表失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
@@ -20,8 +27,9 @@ export class GearRepository {
     try {
       return await db.gear.get(id)
     } catch (error) {
-      console.error('获取装备失败:', error)
-      throw new Error('获取装备失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
@@ -36,18 +44,18 @@ export class GearRepository {
     }
 
     try {
-      await db.gear.add(newGear)
-      return newGear
+      return await withRetry(
+        async () => {
+          await db.gear.add(newGear)
+          return newGear
+        },
+        1, // 重试一次
+        '创建装备'
+      )
     } catch (error) {
-      console.error('创建装备失败，尝试重试:', error)
-      // 重试一次
-      try {
-        await db.gear.add(newGear)
-        return newGear
-      } catch (retryError) {
-        console.error('创建装备重试失败:', retryError)
-        throw new Error('创建装备失败，请重试')
-      }
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
@@ -64,7 +72,7 @@ export class GearRepository {
     ) {
       const existing = await this.getById(id)
       if (!existing) {
-        throw new Error('装备不存在')
+        throw new DatabaseError('装备不存在')
       }
 
       const merged = { ...existing, ...updates }
@@ -72,26 +80,34 @@ export class GearRepository {
     }
 
     try {
-      await db.gear.update(id, updates)
+      await withRetry(
+        async () => {
+          await db.gear.update(id, updates)
+        },
+        1, // 重试一次
+        '更新装备'
+      )
     } catch (error) {
-      console.error('更新装备失败，尝试重试:', error)
-      // 重试一次
-      try {
-        await db.gear.update(id, updates)
-      } catch (retryError) {
-        console.error('更新装备重试失败:', retryError)
-        throw new Error('更新装备失败，请重试')
-      }
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
   // 删除装备
   async delete(id: string): Promise<void> {
     try {
-      await db.gear.delete(id)
+      await withRetry(
+        async () => {
+          await db.gear.delete(id)
+        },
+        1, // 重试一次
+        '删除装备'
+      )
     } catch (error) {
-      console.error('删除装备失败:', error)
-      throw new Error('删除装备失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 
@@ -100,8 +116,9 @@ export class GearRepository {
     try {
       return await db.gear.where('category').equals(category).toArray()
     } catch (error) {
-      console.error('按分类查找装备失败:', error)
-      throw new Error('查找装备失败，请重试')
+      const friendlyMessage = getFriendlyErrorMessage(error as Error)
+      emitGlobalError(friendlyMessage, error as Error)
+      throw new DatabaseError(friendlyMessage, error as Error)
     }
   }
 }

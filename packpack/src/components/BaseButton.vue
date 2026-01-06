@@ -4,12 +4,15 @@
     :disabled="disabled || loading"
     class="
       px-6 py-3 
+      min-h-[44px]
       rounded-2xl 
       font-semibold
       active:scale-95
       transition-all duration-300
       disabled:opacity-50 disabled:cursor-not-allowed
       flex items-center justify-center gap-2
+      touch-target
+      gpu-accelerated
     "
     :class="buttonClasses"
   >

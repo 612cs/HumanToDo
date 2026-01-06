@@ -37,6 +37,7 @@
         class="
           w-full
           px-4 py-3
+          min-h-[44px]
           bg-neutral-100
           border-2 border-transparent
           rounded-xl
@@ -47,6 +48,8 @@
           text-neutral-900
           placeholder-neutral-400
           disabled:opacity-50 disabled:cursor-not-allowed
+          touch-target
+          selectable-text
         "
         :class="{
           'pl-10': $slots.prefix,

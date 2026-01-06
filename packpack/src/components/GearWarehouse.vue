@@ -1,13 +1,14 @@
 <template>
-  <div class="container mx-auto px-4 py-6 max-w-4xl">
+  <div class="container mx-auto px-4 py-6 max-w-4xl overflow-x-hidden mobile-optimized">
     <!-- 头部 -->
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
       <h1 class="text-2xl font-bold text-neutral-900 flex items-center gap-2">
         🎒 装备库
       </h1>
       <BaseButton 
         variant="primary" 
         @click="showAddForm = true"
+        class="w-full sm:w-auto"
       >
         + 添加装备
       </BaseButton>
@@ -19,7 +20,7 @@
         v-model="searchQuery"
         type="search"
         placeholder="搜索装备..."
-        class="max-w-md"
+        class="w-full sm:max-w-md"
       >
         <template #prefix>
           🔍

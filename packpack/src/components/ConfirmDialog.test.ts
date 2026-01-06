@@ -144,4 +144,56 @@ describe('ConfirmDialog', () => {
     expect(wrapper.emitted().confirm).toBeTruthy()
     expect(wrapper.emitted()['update:modelValue']).toBeTruthy()
   })
+
+  // **Feature: packlight-gear-manager, Property 21: 清单删除确认包含名称**
+  it('property: kit deletion confirmation contains name', () => {
+    fc.assert(fc.property(
+      fc.string({ minLength: 1, maxLength: 100 }).filter(s => s.trim().length > 0),
+      (kitName) => {
+        // 模拟清单删除确认对话框的配置
+        const title = '确认删除清单'
+        const message = `确定要删除清单"${kitName}"吗？此操作无法撤销。`
+        
+        const wrapper = mount(ConfirmDialog, {
+          props: {
+            title,
+            message,
+            modelValue: true
+          },
+          global: {
+            stubs: {
+              Teleport: true
+            }
+          }
+        })
+        
+        const text = wrapper.text()
+        
+        // 验证：确认对话框应该包含清单名称
+        expect(text).toContain(kitName.trim())
+        
+        // 验证：确认对话框应该明确显示要删除的清单名称
+        // 清单名称应该被引号包围以便用户识别
+        expect(text).toContain(`"${kitName}"`)
+        
+        // 验证：对话框标题应该明确表明这是删除操作
+        expect(text).toContain('删除清单')
+        
+        // 验证：对话框消息应该包含警告信息
+        expect(text).toContain('此操作无法撤销')
+        
+        // 验证：对话框应该有确认和取消按钮
+        const confirmButton = wrapper.find('button[class*="bg-dopamine-red"]')
+        const cancelButton = wrapper.find('button[class*="border-neutral-200"]')
+        
+        expect(confirmButton.exists()).toBe(true)
+        expect(cancelButton.exists()).toBe(true)
+        
+        // 验证：确认按钮应该使用危险色彩（红色）表明这是危险操作
+        expect(confirmButton.classes()).toContain('bg-dopamine-red')
+        
+        wrapper.unmount()
+      }
+    ), { numRuns: 100 })
+  })
 })

@@ -215,4 +215,131 @@ describe('useWeightStore', () => {
       { numRuns: 100 }
     )
   })
+
+  // **Feature: packlight-gear-manager, Property 13: 装备类型变更触发重算**
+  it('property: gear type change triggers recalculation', async () => {
+    const gearArbitrary = fc
+      .record({
+        name: fc.string({ minLength: 1, maxLength: 50 }),
+        weight_g: fc.integer({ min: 1, max: 50000 }),
+        category: fc.constantFrom(
+          'shelter',
+          'sleep',
+          'cook',
+          'clothing',
+          'other'
+        ),
+        is_consumable: fc.boolean(),
+        is_worn: fc.boolean(),
+        usage_count: fc.integer({ min: 0, max: 1000 }),
+        maintenance_threshold: fc.option(fc.integer({ min: 1, max: 100 }), {
+          nil: null,
+        }),
+        last_maintenance_date: fc.option(fc.integer({ min: 0 }), {
+          nil: null,
+        }),
+      })
+      .filter((g) => !(g.is_consumable && g.is_worn) && g.name.trim().length > 0)
+
+    const kitArbitrary = fc
+      .record({
+        name: fc.string({ minLength: 1, maxLength: 100 }),
+        backpack_type: fc.constantFrom(1, 2, 3),
+      })
+      .filter((k) => k.name.trim().length > 0)
+
+    await fc.assert(
+      fc.asyncProperty(
+        gearArbitrary,
+        kitArbitrary,
+        fc.integer({ min: 1, max: 10 }), // quantity
+        async (gearData, kitData, quantity) => {
+          const gearStore = useGearStore()
+          const kitStore = useKitStore()
+          const weightStore = useWeightStore()
+
+          // 创建清单
+          const kit = await kitStore.createKit(kitData.name, kitData.backpack_type)
+          kitStore.currentKit = kit
+
+          // 创建装备并添加到清单
+          const gear = await gearStore.addGear(gearData)
+          await kitStore.addItemToKit(kit.id, gear.id, quantity)
+
+          // 记录初始重量指标
+          const initialTotalWeight = weightStore.metrics.totalWeight
+          const initialBaseWeight = weightStore.metrics.baseWeight
+
+          // 计算预期的重量贡献
+          const gearWeightContribution = (gear.weight_g * quantity) / 1000
+
+          // 验证初始状态
+          expect(initialTotalWeight).toBeCloseTo(gearWeightContribution, 3)
+
+          // 计算初始基础重量（根据装备类型）
+          let expectedInitialBaseWeight = 0
+          if (!gear.is_consumable && !gear.is_worn) {
+            expectedInitialBaseWeight = gearWeightContribution
+          }
+          expect(initialBaseWeight).toBeCloseTo(expectedInitialBaseWeight, 3)
+
+          // 改变装备类型标志
+          let newIsConsumable = gear.is_consumable
+          let newIsWorn = gear.is_worn
+
+          // 切换到不同的类型组合（确保不会同时为 true）
+          if (!gear.is_consumable && !gear.is_worn) {
+            // 基础装备 -> 消耗品
+            newIsConsumable = true
+            newIsWorn = false
+          } else if (gear.is_consumable && !gear.is_worn) {
+            // 消耗品 -> 穿戴品
+            newIsConsumable = false
+            newIsWorn = true
+          } else if (!gear.is_consumable && gear.is_worn) {
+            // 穿戴品 -> 基础装备
+            newIsConsumable = false
+            newIsWorn = false
+          }
+
+          // 更新装备类型
+          await gearStore.updateGear(gear.id, {
+            is_consumable: newIsConsumable,
+            is_worn: newIsWorn
+          })
+
+          // 验证总重量保持不变（类型变更不影响总重量）
+          expect(weightStore.metrics.totalWeight).toBeCloseTo(initialTotalWeight, 3)
+
+          // 验证基础重量根据新类型重新计算
+          let expectedNewBaseWeight = 0
+          if (!newIsConsumable && !newIsWorn) {
+            expectedNewBaseWeight = gearWeightContribution
+          }
+          expect(weightStore.metrics.baseWeight).toBeCloseTo(expectedNewBaseWeight, 3)
+
+          // 验证重量变化的逻辑正确性
+          if (gear.is_consumable || gear.is_worn) {
+            // 原来不计入基础重量
+            if (!newIsConsumable && !newIsWorn) {
+              // 现在计入基础重量，基础重量应该增加
+              expect(weightStore.metrics.baseWeight).toBeGreaterThan(initialBaseWeight)
+            }
+          } else {
+            // 原来计入基础重量
+            if (newIsConsumable || newIsWorn) {
+              // 现在不计入基础重量，基础重量应该减少
+              expect(weightStore.metrics.baseWeight).toBeLessThan(initialBaseWeight)
+            }
+          }
+
+          // 清理
+          await gearStore.deleteGear(gear.id)
+          await kitStore.deleteKit(kit.id)
+          kitStore.currentKit = null
+        }
+      ),
+      { numRuns: 100 }
+    )
+  })
 })

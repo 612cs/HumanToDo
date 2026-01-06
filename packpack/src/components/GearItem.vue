@@ -79,14 +79,18 @@
         <button
           @click.stop="$emit('edit', gear)"
           class="
-            w-10 h-10 
+            w-12 h-12 
+            min-w-[44px] min-h-[44px]
             rounded-xl 
             bg-neutral-100 
             hover:bg-dopamine-blue/10
             hover:text-dopamine-blue
+            active:scale-95
             transition-all duration-300
             flex items-center justify-center
             text-lg
+            touch-target
+            gpu-accelerated
           "
           title="编辑"
         >
@@ -96,14 +100,18 @@
         <button
           @click.stop="$emit('delete', gear)"
           class="
-            w-10 h-10 
+            w-12 h-12 
+            min-w-[44px] min-h-[44px]
             rounded-xl 
             bg-neutral-100 
             hover:bg-dopamine-red/10
             hover:text-dopamine-red
+            active:scale-95
             transition-all duration-300
             flex items-center justify-center
             text-lg
+            touch-target
+            gpu-accelerated
           "
           title="删除"
         >

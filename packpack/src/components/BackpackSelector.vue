@@ -31,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+
 import { BACKPACK_STRATEGIES } from '../types/models'
 
 interface Props {

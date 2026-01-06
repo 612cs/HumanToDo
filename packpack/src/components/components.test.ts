@@ -116,4 +116,57 @@ describe('UI Components', () => {
       }
     ), { numRuns: 100 })
   })
+
+  // **Feature: packlight-gear-manager, Property 19: 背包选项显示格式**
+  it('property: backpack options display format', async () => {
+    const BackpackSelector = (await import('./BackpackSelector.vue')).default
+    const { BACKPACK_STRATEGIES } = await import('../types/models')
+    
+    fc.assert(fc.property(
+      fc.constantFrom(1, 2, 3), // selectedStrategy
+      (selectedStrategy) => {
+        const wrapper = mount(BackpackSelector, {
+          props: {
+            selectedStrategy
+          }
+        })
+        
+        const text = wrapper.text()
+        
+        // 验证：每个背包策略都应该显示容量（升）和重量上限（千克）
+        for (const strategy of BACKPACK_STRATEGIES) {
+          // 验证策略名称显示
+          expect(text).toContain(strategy.name)
+          
+          // 验证容量和重量上限格式：应该显示为 "XXL / XXkg"
+          const expectedFormat = `${strategy.capacity_l}L / ${strategy.weight_limit_kg}kg`
+          expect(text).toContain(expectedFormat)
+          
+          // 验证格式的完整性：容量必须包含 "L"，重量上限必须包含 "kg"
+          expect(text).toContain(`${strategy.capacity_l}L`)
+          expect(text).toContain(`${strategy.weight_limit_kg}kg`)
+        }
+        
+        // 验证所有策略都被显示
+        expect(BACKPACK_STRATEGIES.length).toBe(3) // 确保有3个策略
+        
+        // 验证选中状态的正确性
+        const buttons = wrapper.findAll('button')
+        expect(buttons.length).toBe(BACKPACK_STRATEGIES.length)
+        
+        // 找到选中的按钮
+        const selectedButton = buttons.find(button => {
+          const strategy = BACKPACK_STRATEGIES.find(s => s.id === selectedStrategy)
+          return strategy && button.text().includes(strategy.name)
+        })
+        
+        if (selectedButton) {
+          // 验证选中按钮的样式类
+          expect(selectedButton.classes()).toContain('border-dopamine-purple')
+        }
+        
+        wrapper.unmount()
+      }
+    ), { numRuns: 100 })
+  })
 })

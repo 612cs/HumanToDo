@@ -1,5 +1,5 @@
 <template>
-  <div class="container mx-auto px-4 py-6 space-y-6">
+  <div class="container mx-auto px-4 py-6 space-y-6 max-w-full overflow-x-hidden">
     <!-- 页面标题 -->
     <div class="text-center">
       <h1 class="text-3xl font-bold text-neutral-900 mb-2">
